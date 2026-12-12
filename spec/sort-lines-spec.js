@@ -41,6 +41,16 @@ describe("sort-lines", () => {
       );
     });
 
+    it("sorts a small buffer with multiple empty cursors without taking a range snapshot", () => {
+      editor.setText("b\na");
+      editor.setCursorBufferPosition([0, 0]);
+      editor.addCursorAtBufferPosition([1, 0]);
+      const read = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+      dispatch("sort");
+      expect(editor.getText()).toBe("a\nb");
+      expect(read).not.toHaveBeenCalled();
+    });
+
     it("preserves a trailing newline", () => {
       expect(transform("sort", "Hydrogen \nHelium   \nLithium  \n")).toBe(
         "Helium   \nHydrogen \nLithium  \n",
