@@ -75,6 +75,26 @@ describe("sort-lines", () => {
       expect(editor.getText()).toBe("Hydrogen\nBeryllium\nHelium\nLithium\nBoron\n");
     });
 
+    it("skips a partial selection on a single long line without reading it or adding history", () => {
+      editor.setText("x".repeat(65536) + "\nend");
+      editor.setSelectedBufferRange([
+        [0, 10],
+        [0, 20],
+      ]);
+      const buffer = editor.getBuffer();
+      const revision = buffer.getTextRevision();
+      const selection = editor.getSelectedBufferRange();
+      buffer.clearUndoStack();
+      const read = spyOn(buffer, "getTextInRange").and.callThrough();
+      const snapshot = spyOn(buffer, "getTextSnapshotInRange").and.callThrough();
+      dispatch("sort");
+      expect(read).not.toHaveBeenCalled();
+      expect(snapshot).not.toHaveBeenCalled();
+      expect(buffer.getTextRevision()).toBe(revision);
+      expect(editor.getSelectedBufferRange()).toEqual(selection);
+      expect(buffer.undo()).toBeFalse();
+    });
+
     it("processes multiple selections independently", () => {
       editor.setText("Hydrogen\nHelium\nBeryllium\nCarbon\nFluorine\nAluminum\nGallium\n");
       editor.setSelectedBufferRange([
