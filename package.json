@@ -18,7 +18,7 @@
   "files": [
     "lib",
     "menus",
-    "spec",
+    "test/integration",
     "THIRD_PARTY_NOTICES"
   ],
   "version": "1.0.0",
@@ -27,7 +27,7 @@
     "lumine": "^1.0.0"
   },
   "scripts": {
-    "test": "lumine --test spec",
+    "test": "lumine --test test/integration",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

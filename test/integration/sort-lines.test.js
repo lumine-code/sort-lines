@@ -1,8 +1,10 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("sort-lines", () => {
   let editor;
 
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     editor = await lumine.workspace.open();
     const activation = lumine.packages.activatePackage("sort-lines");
     lumine.commands.dispatch(lumine.views.getView(editor), "sort-lines:sort");
@@ -24,41 +26,43 @@ describe("sort-lines", () => {
     const workspace = lumine.workspace.getElement();
     editor.setText("b\na");
     lumine.commands.dispatch(workspace, "sort-lines:sort");
-    expect(editor.getText()).toBe("b\na");
-    expect(lumine.commands.canDispatch(workspace, "sort-lines:sort")).toBe(false);
+    assert.equal(editor.getText(), "b\na");
+    assert.equal(lumine.commands.canDispatch(workspace, "sort-lines:sort"), false);
     const mini = lumine.workspace.buildTextEditor({ mini: true });
     workspace.appendChild(mini.getElement());
-    expect(lumine.commands.canDispatch(mini.getElement(), "sort-lines:sort")).toBe(false);
+    assert.equal(lumine.commands.canDispatch(mini.getElement(), "sort-lines:sort"), false);
     mini.destroy();
     editor.setReadOnly(true);
-    expect(lumine.commands.canDispatch(editor.getElement(), "sort-lines:sort")).toBe(false);
+    assert.equal(lumine.commands.canDispatch(editor.getElement(), "sort-lines:sort"), false);
   });
 
   describe("target ranges", () => {
     it("processes the entire buffer when no text is selected", () => {
-      expect(transform("sort", "Hydrogen \nHelium   \nLithium    ")).toBe(
+      assert.equal(
+        transform("sort", "Hydrogen \nHelium   \nLithium    "),
         "Helium   \nHydrogen \nLithium    ",
       );
     });
 
-    it("sorts a small buffer with multiple empty cursors without taking a range snapshot", () => {
+    it("sorts a small buffer with multiple empty cursors without taking a range snapshot", (t) => {
       editor.setText("b\na");
       editor.setCursorBufferPosition([0, 0]);
       editor.addCursorAtBufferPosition([1, 0]);
-      const read = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+      const read = t.mock.method(editor, "getSelectedBufferRanges");
       dispatch("sort");
-      expect(editor.getText()).toBe("a\nb");
-      expect(read).not.toHaveBeenCalled();
+      assert.equal(editor.getText(), "a\nb");
+      assert.equal(read.mock.callCount(), 0);
     });
 
     it("preserves a trailing newline", () => {
-      expect(transform("sort", "Hydrogen \nHelium   \nLithium  \n")).toBe(
+      assert.equal(
+        transform("sort", "Hydrogen \nHelium   \nLithium  \n"),
         "Helium   \nHydrogen \nLithium  \n",
       );
     });
 
     it("leaves an empty buffer unchanged", () => {
-      expect(transform("sort", "")).toBe("");
+      assert.equal(transform("sort", ""), "");
     });
 
     it("expands a whole-line selection without including the next line", () => {
@@ -70,7 +74,7 @@ describe("sort-lines", () => {
 
       dispatch("sort");
 
-      expect(editor.getText()).toBe("Hydrogen\nBeryllium\nHelium\nLithium\nBoron\n");
+      assert.equal(editor.getText(), "Hydrogen\nBeryllium\nHelium\nLithium\nBoron\n");
     });
 
     it("expands a partial selection to complete lines", () => {
@@ -82,10 +86,10 @@ describe("sort-lines", () => {
 
       dispatch("sort");
 
-      expect(editor.getText()).toBe("Hydrogen\nBeryllium\nHelium\nLithium\nBoron\n");
+      assert.equal(editor.getText(), "Hydrogen\nBeryllium\nHelium\nLithium\nBoron\n");
     });
 
-    it("skips a partial selection on a single long line without reading it or adding history", () => {
+    it("skips a partial selection on a single long line without reading it or adding history", (t) => {
       editor.setText("x".repeat(65536) + "\nend");
       editor.setSelectedBufferRange([
         [0, 10],
@@ -95,14 +99,14 @@ describe("sort-lines", () => {
       const revision = buffer.getTextRevision();
       const selection = editor.getSelectedBufferRange();
       buffer.clearUndoStack();
-      const read = spyOn(buffer, "getTextInRange").and.callThrough();
-      const snapshot = spyOn(buffer, "getTextSnapshotInRange").and.callThrough();
+      const read = t.mock.method(buffer, "getTextInRange");
+      const snapshot = t.mock.method(buffer, "getTextSnapshotInRange");
       dispatch("sort");
-      expect(read).not.toHaveBeenCalled();
-      expect(snapshot).not.toHaveBeenCalled();
-      expect(buffer.getTextRevision()).toBe(revision);
-      expect(editor.getSelectedBufferRange()).toEqual(selection);
-      expect(buffer.undo()).toBeFalse();
+      assert.equal(read.mock.callCount(), 0);
+      assert.equal(snapshot.mock.callCount(), 0);
+      assert.equal(buffer.getTextRevision(), revision);
+      assert.deepEqual(editor.getSelectedBufferRange(), selection);
+      assert.equal(buffer.undo(), false);
     });
 
     it("processes multiple selections independently", () => {
@@ -118,7 +122,8 @@ describe("sort-lines", () => {
 
       dispatch("sort");
 
-      expect(editor.getText()).toBe(
+      assert.equal(
+        editor.getText(),
         "Hydrogen\nBeryllium\nHelium\nCarbon\nAluminum\nFluorine\nGallium\n",
       );
     });
@@ -136,7 +141,7 @@ describe("sort-lines", () => {
 
       dispatch("unique");
 
-      expect(editor.getText()).toBe("a\nmiddle\nb\nend");
+      assert.equal(editor.getText(), "a\nmiddle\nb\nend");
     });
 
     it("reverses overlapping expanded line ranges once without splitting their text", () => {
@@ -151,11 +156,11 @@ describe("sort-lines", () => {
           [2, 4],
         ],
       ]);
-      expect(editor.getSelections().length).toBe(2);
+      assert.equal(editor.getSelections().length, 2);
 
       dispatch("reverse");
 
-      expect(editor.getText()).toBe("longtail\nbb\naa");
+      assert.equal(editor.getText(), "longtail\nbb\naa");
     });
 
     it("deduplicates each line in an overlapping selection only once", () => {
@@ -173,7 +178,7 @@ describe("sort-lines", () => {
 
       dispatch("unique");
 
-      expect(editor.getText()).toBe("a\nbb\nz");
+      assert.equal(editor.getText(), "a\nbb\nz");
     });
 
     it("keeps adjacent line blocks independent", () => {
@@ -191,7 +196,7 @@ describe("sort-lines", () => {
 
       dispatch("sort");
 
-      expect(editor.getText()).toBe("aa\nb\ncc\nd\nend");
+      assert.equal(editor.getText(), "aa\nb\ncc\nd\nend");
     });
 
     it("preserves the final newline and CRLF while merging overlapping ranges", () => {
@@ -209,7 +214,7 @@ describe("sort-lines", () => {
 
       dispatch("reverse");
 
-      expect(editor.getText()).toBe("longtail\r\nbb\r\naa\r\n");
+      assert.equal(editor.getText(), "longtail\r\nbb\r\naa\r\n");
     });
 
     it("restores text and disjoint selections with one undo after merging line ranges", () => {
@@ -230,8 +235,8 @@ describe("sort-lines", () => {
       dispatch("reverse");
       editor.undo();
 
-      expect(editor.getText()).toBe(original);
-      expect(editor.getSelectedBufferRanges()).toEqual(selections);
+      assert.equal(editor.getText(), original);
+      assert.deepEqual(editor.getSelectedBufferRanges(), selections);
     });
 
     it("groups changes to multiple selections into one undo step", () => {
@@ -249,7 +254,7 @@ describe("sort-lines", () => {
       dispatch("unique");
       editor.undo();
 
-      expect(editor.getText()).toBe(originalText);
+      assert.equal(editor.getText(), originalText);
     });
 
     it("uses the editor receiving the command instead of the active editor", async () => {
@@ -259,28 +264,30 @@ describe("sort-lines", () => {
 
       dispatch("sort", editor);
 
-      expect(editor.getText()).toBe("a\nb\nc");
-      expect(otherEditor.getText()).toBe("z\ny\nx");
+      assert.equal(editor.getText(), "a\nb\nc");
+      assert.equal(otherEditor.getText(), "z\ny\nx");
     });
   });
 
   describe("alphabetic ordering", () => {
     it("sorts case-sensitively", () => {
-      expect(transform("sort", "helium\nHelium\nhelium")).toBe("helium\nhelium\nHelium");
+      assert.equal(transform("sort", "helium\nHelium\nhelium"), "helium\nhelium\nHelium");
     });
 
     it("sorts case-insensitively while retaining the order of equal values", () => {
-      expect(transform("case-insensitive-sort", "B\na\nA\nb")).toBe("a\nA\nB\nb");
+      assert.equal(transform("case-insensitive-sort", "B\na\nA\nb"), "a\nA\nB\nb");
     });
 
     it("sorts in descending order", () => {
-      expect(transform("reverse-sort", "Hydrogen\nHelium\nLithium")).toBe(
+      assert.equal(
+        transform("reverse-sort", "Hydrogen\nHelium\nLithium"),
         "Lithium\nHydrogen\nHelium",
       );
     });
 
     it("uses a deterministic locale", () => {
-      expect(transform("sort", "uber\nvice_gr\nvice_serbia\nvice_spain\nvice\nvicechina")).toBe(
+      assert.equal(
+        transform("sort", "uber\nvice_gr\nvice_serbia\nvice_spain\nvice\nvicechina"),
         "uber\nvice\nvice_gr\nvice_serbia\nvice_spain\nvicechina",
       );
     });
@@ -337,36 +344,39 @@ describe("sort-lines", () => {
 
     for (const { name, input, expected } of examples) {
       it(`sorts ${name}`, () => {
-        expect(transform("natural", input.join("\n"))).toBe(expected.join("\n"));
+        assert.equal(transform("natural", input.join("\n")), expected.join("\n"));
       });
     }
   });
 
   describe("other transformations", () => {
     it("sorts by length", () => {
-      expect(transform("by-length", "Hydrogen\nHelium\nLithium\nBeryllium\nBoron")).toBe(
+      assert.equal(
+        transform("by-length", "Hydrogen\nHelium\nLithium\nBeryllium\nBoron"),
         "Boron\nHelium\nLithium\nHydrogen\nBeryllium",
       );
     });
 
-    it("shuffles with Fisher-Yates", () => {
-      spyOn(Math, "random").and.returnValue(0);
+    it("shuffles with Fisher-Yates", (t) => {
+      t.mock.method(Math, "random", () => 0);
 
-      expect(transform("shuffle", "a\nb\nc\nd")).toBe("b\nc\nd\na");
+      assert.equal(transform("shuffle", "a\nb\nc\nd"), "b\nc\nd\na");
     });
 
     it("reverses the current order", () => {
-      expect(transform("reverse", "Hydrogen\nHelium\nLithium")).toBe("Lithium\nHelium\nHydrogen");
+      assert.equal(transform("reverse", "Hydrogen\nHelium\nLithium"), "Lithium\nHelium\nHydrogen");
     });
 
     it("removes duplicates while retaining their first occurrence", () => {
-      expect(transform("unique", "Hydrogen\nHydrogen\nHelium\nLithium\nHelium")).toBe(
+      assert.equal(
+        transform("unique", "Hydrogen\nHydrogen\nHelium\nLithium\nHelium"),
         "Hydrogen\nHelium\nLithium",
       );
     });
 
     it("preserves CRLF line endings while removing duplicates", () => {
-      expect(transform("unique", "Hydrogen\r\nHydrogen\r\nHelium\r\nLithium\r\n")).toBe(
+      assert.equal(
+        transform("unique", "Hydrogen\r\nHydrogen\r\nHelium\r\nLithium\r\n"),
         "Hydrogen\r\nHelium\r\nLithium\r\n",
       );
     });
@@ -378,6 +388,6 @@ describe("sort-lines", () => {
 
     dispatch("sort");
 
-    expect(editor.getText()).toBe("c\na\nb");
+    assert.equal(editor.getText(), "c\na\nb");
   });
 });

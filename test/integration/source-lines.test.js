@@ -1,6 +1,8 @@
+const { describe, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { TextBuffer } = require("lumine");
 const { compare: naturalCompare } = require("natural-orderby");
-const { transformLines } = require("../lib/source-lines");
+const { transformLines } = require("../../lib/source-lines");
 
 describe("source-backed line transforms", () => {
   let buffer;
@@ -24,7 +26,7 @@ describe("source-backed line transforms", () => {
       ["reverse", null, lines.toReversed()],
       ["unique", null, [...new Set(lines)]],
     ])
-      expect((await transformLines(source, mode, compare)).toString()).toBe(expected.join("\n"));
+      assert.equal((await transformLines(source, mode, compare)).toString(), expected.join("\n"));
   });
 
   it("handles lines beyond the string limit for source-native modes and reports locale limits", async () => {
@@ -34,27 +36,28 @@ describe("source-backed line transforms", () => {
       giant = giant.replace(giant.length, giant.length, giant);
     const source = giant.replace(0, 0, "z\n");
     const sorted = await transformLines(source, "lexical");
-    expect(sorted.length).toBe(source.length);
-    expect(sorted.slice(-2)).toBe("\nz");
+    assert.equal(sorted.length, source.length);
+    assert.equal(sorted.slice(-2), "\nz");
     const reversed = await transformLines(source, "reverse");
-    expect(reversed.slice(-2)).toBe("\nz");
+    assert.equal(reversed.slice(-2), "\nz");
     const shortest = await transformLines(source, "length");
-    expect(shortest.slice(0, 2)).toBe("z\n");
-    await expectAsync(
-      transformLines(source, "sort", new Intl.Collator("en").compare),
-    ).toBeRejectedWith(jasmine.objectContaining({ code: "ERR_LINE_COLLATION_LIMIT" }));
+    assert.equal(shortest.slice(0, 2), "z\n");
+    await assert.rejects(transformLines(source, "sort", new Intl.Collator("en").compare), {
+      code: "ERR_LINE_COLLATION_LIMIT",
+    });
   });
 
   it("cancels preparation before any source is published", async () => {
     buffer = new TextBuffer("b\na\n".repeat(50000));
     let checks = 0;
-    await expectAsync(
+    await assert.rejects(
       transformLines(buffer.getTextSnapshot(), "lexical", null, {
         check() {
           if (++checks > 1) throw Object.assign(new Error("cancel"), { name: "AbortError" });
         },
       }),
-    ).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
-    expect(buffer.lineForRow(0)).toBe("b");
+      { name: "AbortError" },
+    );
+    assert.equal(buffer.lineForRow(0), "b");
   });
 });

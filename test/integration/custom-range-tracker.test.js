@@ -1,31 +1,33 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 describe("Sort Lines custom range tracking", () => {
   let editor;
   beforeEach(async () => {
-    jasmine.useRealClock();
     await lumine.packages.activatePackage("sort-lines");
     editor = await lumine.workspace.open();
   });
   afterEach(() => editor.destroy());
 
-  it("cancels a large whole-buffer sort after the cursor moves using the captured ranges", async () => {
+  it("cancels a large whole-buffer sort after the cursor moves using the captured ranges", async (t) => {
     const original = "b\na\n".repeat(2050);
     editor.setText(original);
     editor.setCursorBufferPosition([0, 0]);
     const before = editor.getSelectedBufferRanges();
-    const read = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
-    const check = spyOn(editor, "hasSelectedBufferRanges").and.callThrough();
+    const read = t.mock.method(editor, "getSelectedBufferRanges");
+    const check = t.mock.method(editor, "hasSelectedBufferRanges");
     const pending = lumine.commands.dispatch(editor.getElement(), "sort-lines:reverse");
-    expect(read).toHaveBeenCalledTimes(1);
+    assert.equal(read.mock.callCount(), 1);
     editor.setCursorBufferPosition([1, 0]);
-    read.calls.reset();
+    read.mock.resetCalls();
     await pending;
-    expect(check).toHaveBeenCalledWith(before);
-    expect(read).not.toHaveBeenCalled();
-    expect(editor.getText()).toBe(original);
-    expect(editor.getCursorBufferPosition()).toEqual([1, 0]);
+    assert.ok(check.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [before])));
+    assert.equal(read.mock.callCount(), 0);
+    assert.equal(editor.getText(), original);
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [1, 0]);
   });
 
-  it("publishes separate large selections through intermediate text with one undo", async () => {
+  it("publishes separate large selections through intermediate text with one undo", async (t) => {
     const original = "b\na\n".repeat(2050) + "middle\n" + "d\nc\n".repeat(2050);
     const expected = "a\nb\n".repeat(2050) + "middle\n" + "c\nd\n".repeat(2050);
     editor.setText(original);
@@ -48,20 +50,20 @@ describe("Sort Lines custom range tracking", () => {
       },
     });
     const marker = layer.markRange(buffer.getRange(), { invalidate: "never" });
-    const errors = spyOn(lumine.notifications, "addError");
+    const errors = t.mock.method(lumine.notifications, "addError", () => {});
     buffer.clearUndoStack();
     await lumine.commands.dispatch(editor.getElement(), "sort-lines:reverse");
-    expect(editor.getText()).toBe(expected);
-    expect(seen).toEqual([
+    assert.equal(editor.getText(), expected);
+    assert.deepEqual(seen, [
       ["a", "d"],
       ["a", "c"],
     ]);
-    expect(marker.getRange()).toEqual(buffer.getRange());
-    expect(errors).not.toHaveBeenCalled();
+    assert.deepEqual(marker.getRange(), buffer.getRange());
+    assert.equal(errors.mock.callCount(), 0);
     editor.undo();
-    expect(editor.getText()).toBe(original);
-    expect(buffer.undo()).toBe(false);
+    assert.equal(editor.getText(), original);
+    assert.equal(buffer.undo(), false);
     editor.redo();
-    expect(editor.getText()).toBe(expected);
+    assert.equal(editor.getText(), expected);
   });
 });
