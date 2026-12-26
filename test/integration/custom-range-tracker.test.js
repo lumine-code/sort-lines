@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("Sort Lines custom range tracking", () => {
   let editor;
   beforeEach(async () => {
@@ -21,7 +20,7 @@ describe("Sort Lines custom range tracking", () => {
     editor.setCursorBufferPosition([1, 0]);
     read.mock.resetCalls();
     await pending;
-    assert.ok(check.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [before])));
+    globalThis.assertCalledWith(check, before);
     assert.equal(read.mock.callCount(), 0);
     assert.equal(editor.getText(), original);
     assert.deepEqual(editor.getCursorBufferPosition().toArray(), [1, 0]);
